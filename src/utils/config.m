@@ -5,7 +5,7 @@ function c = config()
     %
     %   Output:
     %       c - Struct with the following fields:
-    %             root             : Root directory of the SpaceNet 3 Paris dataset
+    %             root             : Root directory of the project
     %                                (char vector).
     %             dataDirectory    : Directory containing the dataset (char vector).
     %             resultsDirectory : Directory containing the results (char vector).
@@ -17,10 +17,10 @@ function c = config()
     %                                used for ground truth generation (double, default: 3.0).
     %             minValidPixels   : Minimum percentage of valid (non-zero) pixels
     %                                required to include a tile (double, default: 95).
-    %             tolerance        : Tolerance in pixels for road centerline
-    %                                detection when generating ground truth masks (double, default: 3).
+    %             tolerance        : Distance tolerance in meters used by the relaxed and
+    %                                centerline metrics (converted to pixels with PIXEL_SIZE) (double, default: 3).
 
-    c.root = 'C:\Users\valer\Desktop\Università\Image Processing\ms-rex';
+    c.root = fileparts(fileparts(fileparts(mfilename('fullpath')))); % Project root (two levels above src/utils)
     c.dataDirectory = fullfile(c.root, 'data');
     c.resultsDirectory = fullfile(c.root, 'results');
     c.msDirectory = fullfile(c.dataDirectory, 'PS-MS');

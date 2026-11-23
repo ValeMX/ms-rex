@@ -7,7 +7,7 @@ c = config();
 % This script trains the spectral cues on the development tiles, calibrates their operating points
 % on the development tiles only, and evaluates them once on the test set. Four cues are compared:
 %   -REI, -NDVI and the Fisher score with global normalization of the log-bands, thresholded at
-%   the calibrated fraction of predicted pixels;
+%   the calibrated fraction of predicted pixels and cleaned with the calibrated minimum area;
 %   k-means (K = 16) on the globally normalized log-bands, with the top-j clusters by fraction of
 %   road pixels predicted as road.
 % Each cue is evaluated alone ('base') and followed by the post-processing steps of the
@@ -20,8 +20,7 @@ nSamples = 8000; % Number of valid pixels sampled uniformly from each developmen
 minBranch = 20; % Minimum length of branches in the skeleton for centerline metrics
 jMax = 6; % Maximum number of top k-means clusters tested during calibration
 fractions = [0.04 0.06 0.08 0.10 0.12 0.15 0.18 0.22 0.28 0.35]; % Fractions of predicted pixels tested during calibration for the thresholded cues
-areaList = [0 25 100]; % Minimum areas of connected components tested during calibration for k-means
-minAreaCue = 100; % Minimum area of connected components for the thresholded cues
+areaList = [0 25 100]; % Minimum areas of connected components tested during calibration for every cue (thresholded cues and k-means)
 radius = 35; % Radius of the disk used by the white top-hat in the '+morphology' variant (as in final_dev.m)
 lOpen = 60; % Length of the linear structuring element for the directional opening in the '+morphology' variant
 minLen = 40; % Minimum length of the Hough segments
@@ -78,7 +77,7 @@ end
 
 calibrationIds = devIds(1:calibrationStep:end); % Development tiles used for calibration
 nCalibration = numel(calibrationIds);
-calibrationCue = zeros(nThresholdedCues, nFractions, nCalibration); % rF1 of each thresholded cue for each fraction and tile
+calibrationCue = zeros(nThresholdedCues, nFractions, numel(areaList), nCalibration); % rF1 of each thresholded cue for each fraction, minimum area and tile
 calibrationKmeans = zeros(jMax, numel(areaList), nCalibration); % rF1 of k-means for each number of top clusters, minimum area and tile
 
 for k = 1:nCalibration
@@ -90,9 +89,14 @@ for k = 1:nCalibration
     for j = 1:nThresholdedCues
 
         for i = 1:nFractions
-            pred = clean_mask((S(:, :, j) >= thresholds(j, i)) & tile.valid, tile.valid, struct('minArea', minAreaCue));
-            rm = relaxed_metrics(pred, tile.gt, tile.valid, tolerancePixels);
-            calibrationCue(j, i, k) = rm.rF1;
+            predCue = (S(:, :, j) >= thresholds(j, i)) & tile.valid; % Binary mask of the valid pixels above the threshold
+
+            for ia = 1:numel(areaList)
+                pred = clean_mask(predCue, tile.valid, struct('minArea', areaList(ia)));
+                rm = relaxed_metrics(pred, tile.gt, tile.valid, tolerancePixels);
+                calibrationCue(j, i, ia, k) = rm.rF1;
+            end
+
         end
 
     end
@@ -112,16 +116,27 @@ for k = 1:nCalibration
     fprintf('Calibration %d/%d\n', k, nCalibration);
 end
 
-meanCue = mean(calibrationCue, 3, 'omitnan'); % Mean rF1 of each thresholded cue for each fraction
-[~, iBest] = max(meanCue, [], 2); % Best fraction of predicted pixels for each thresholded cue
-thresholdBest = thresholds(sub2ind(size(thresholds), (1:nThresholdedCues)', iBest)); % Calibrated threshold of each thresholded cue
+meanCue = mean(calibrationCue, 4, 'omitnan'); % Mean rF1 of each thresholded cue for each fraction and minimum area
+iBest = zeros(nThresholdedCues, 1); % Index of the best fraction of predicted pixels for each thresholded cue
+minAreaCue = zeros(nThresholdedCues, 1); % Best minimum area for each thresholded cue
+bestRF1 = zeros(nThresholdedCues, 1); % Mean rF1 at the best operating point of each thresholded cue
+thresholdBest = zeros(nThresholdedCues, 1); % Calibrated threshold of each thresholded cue
+
+for j = 1:nThresholdedCues
+    meanFractionArea = squeeze(meanCue(j, :, :)); % nFractions x nAreas matrix of mean rF1
+    [bestRF1(j), iLinearCue] = max(meanFractionArea(:));
+    [iBest(j), iArea] = ind2sub(size(meanFractionArea), iLinearCue); % Best fraction and best minimum area
+    minAreaCue(j) = areaList(iArea);
+    thresholdBest(j) = thresholds(j, iBest(j));
+end
+
 meanKmeans = mean(calibrationKmeans, 3, 'omitnan'); % Mean rF1 of k-means for each number of top clusters and minimum area
 [~, iLinear] = max(meanKmeans(:));
 [jBest, aBest] = ind2sub(size(meanKmeans), iLinear); % Best number of top clusters and best minimum area
 minAreaKmeans = areaList(aBest);
 
 for j = 1:nThresholdedCues
-    fprintf('%-18s: best fraction %2.0f%% (rF1 %.3f)\n', cueNames{j}, 100 * fractions(iBest(j)), meanCue(j, iBest(j)));
+    fprintf('%-18s: best fraction %2.0f%%, minArea %d (rF1 %.3f)\n', cueNames{j}, 100 * fractions(iBest(j)), minAreaCue(j), bestRF1(j));
 end
 
 fprintf('k-means: %d clusters, minArea %d (rF1 %.3f)\n', jBest, minAreaKmeans, meanKmeans(jBest, aBest));
@@ -145,7 +160,7 @@ for k = 1:nTest
     baseMasks = cell(1, nCues); % Mask of each cue at its calibrated operating point
 
     for j = 1:nThresholdedCues
-        baseMasks{j} = clean_mask((S(:, :, j) >= thresholdBest(j)) & tile.valid, tile.valid, struct('minArea', minAreaCue));
+        baseMasks{j} = clean_mask((S(:, :, j) >= thresholdBest(j)) & tile.valid, tile.valid, struct('minArea', minAreaCue(j)));
     end
 
     baseMasks{nCues} = clean_mask(ismember(labels, ordK(1:jBest)) & tile.valid, tile.valid, struct('minArea', minAreaKmeans));
@@ -169,7 +184,7 @@ for k = 1:nTest
     L = tile.lines; % Road segments of the tile (paved: 2 = unpaved; rtype: 5 = residential)
     negNdvi = S(:, :, 2);
     tileInfo(k, :) = [numel(L), mean([L.paved] == 2), mean([L.rtype] == 5), mean([L.lanes], 'omitnan'), ...
-                          nnz(tile.gt) / nnz(tile.valid), mean(negNdvi(tile.valid) < -0.5)];
+                                                                                      nnz(tile.gt) / nnz(tile.valid), mean(negNdvi(tile.valid) < -0.5)];
 
     if k <= nExamples
         rgb = double(tile.A(:, :, [5 3 2])); % RGB view (WV-3 bands R = 5, G = 3, B = 2)
@@ -196,8 +211,8 @@ for q = 1:nCues
         dR = x(:, 1) - x0(:, 1); % Per-tile difference in relaxed F1 score with respect to the 'base' variant
         r = r + 1;
         rows(r, :) = {cueNames{q}, variantNames{v}, mean(x(:, 1), 'omitnan'), std(x(:, 1), 'omitnan') / sqrt(nTest), mean(x(:, 2), 'omitnan'), ...
-                          mean(x(:, 3), 'omitnan'), mean(x(:, 4), 'omitnan'), mean(x(:, 5), 'omitnan'), mean(x(:, 6), 'omitnan'), std(x(:, 6), 'omitnan') / sqrt(nTest), ...
-                          mean(dR, 'omitnan'), std(dR, 'omitnan') / sqrt(nTest), sum(dR > 0)};
+                                                    mean(x(:, 3), 'omitnan'), mean(x(:, 4), 'omitnan'), mean(x(:, 5), 'omitnan'), mean(x(:, 6), 'omitnan'), std(x(:, 6), 'omitnan') / sqrt(nTest), ...
+                                                    mean(dR, 'omitnan'), std(dR, 'omitnan') / sqrt(nTest), sum(dR > 0)};
     end
 
 end
@@ -216,13 +231,13 @@ for q = others
     dQ = squeeze(results(q, 1, :, 6) - results(iNdvi, 1, :, 6)); % Per-tile difference in centerline quality with respect to -NDVI ('base' variant)
     r = r + 1;
     rowsCue(r, :) = {cueNames{q}, mean(dR, 'omitnan'), std(dR, 'omitnan') / sqrt(nTest), sum(dR > 0), ...
-                         mean(dQ, 'omitnan'), std(dQ, 'omitnan') / sqrt(nTest), sum(dQ > 0)};
+                                  mean(dQ, 'omitnan'), std(dQ, 'omitnan') / sqrt(nTest), sum(dQ > 0)};
 end
 
 Tcue = cell2table(rowsCue, 'VariableNames', {'cue', 'dRF1_vs_NDVI', 'dRF1_se', 'winsRF1', 'dQ', 'dQ_se', 'winsQ'});
 disp(Tcue);
 save(fullfile(c.resultsDirectory, 'final_test_results.mat'), 'results', 'tileInfo', 'cueNames', 'variantNames', 'thresholdBest', ...
-    'fractions', 'iBest', 'jBest', 'minAreaKmeans', 'P', 'Ck', 'ordK', 'examples', 'testIds', 'nTest', 'Tmain', 'Tcue');
+    'fractions', 'iBest', 'minAreaCue', 'jBest', 'minAreaKmeans', 'P', 'Ck', 'ordK', 'examples', 'testIds', 'nTest', 'Tmain', 'Tcue');
 
 function [S, Zg] = cue_scores(A, P)
     %CUE_SCORES Compute the thresholded cues and the normalized log-bands of a set of pixels.

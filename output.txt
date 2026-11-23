@@ -1,7 +1,0 @@
-which -all clean_mask                         % deve elencare UN solo file
-m = false(300);  m(100:200, 100:200) = true;  % quadrato 101x101 = 10201 pixel
-fprintf('top-hat Rt=20: %d pixel (atteso: poche centinaia)\n', ...
-    nnz(clean_mask(m, true(300), struct('minArea',10,'radius',20,'lClose',0,'lOpen',0))));
-l = false(300);  l(150:152, 50:90) = true;    % barra 3x41 = 123 pixel
-fprintf('barra con Lo=60: %d pixel (atteso: 0)\n', ...
-    nnz(clean_mask(l, true(300), struct('minArea',10,'radius',0,'lClose',0,'lOpen',60))));

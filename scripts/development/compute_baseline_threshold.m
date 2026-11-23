@@ -1,4 +1,4 @@
-%% baseline_threshold.m
+%% compute_baseline_threshold.m
 clear; close all; clc;
 c = config();
 

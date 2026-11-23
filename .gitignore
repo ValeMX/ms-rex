@@ -55,7 +55,7 @@ octave-workspace
 .ionide
 
 ### Dataset ###
-data/
+/data/
 
 ### Papers ###
-papers/
+/papers/
