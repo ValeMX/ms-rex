@@ -8,7 +8,7 @@ load(fullfile(c.resultsDirectory, 'split.mat'), 'devIds');
 
 nUse = 10; % Number of development tiles to use for the search
 ndviThresholds = [0.25 0.30 0.35]; % NDVI threshold values to test
-radiusList = [0 35 45 55 70]; % Radius of the structuring element for morphological closing (if > 0)
+radiusList = [0 35 45 55 70]; % Radius of the disk used by the white top-hat in clean_mask (if > 0)
 lOpenList = [0 60]; % Length of the structuring element for morphological opening (if > 0)
 minArea = 100; % Minimum area of connected components to keep
 minBranch = 20; % Minimum length of branches in the centerline mask to consider for centerline metrics
@@ -28,7 +28,7 @@ for k = 1:nUse
     fprintf('Loaded %d/%d\n', k, nUse);
 end
 
-%% Loop through each combination of NDVI threshold, morphological closing radius, and morphological opening length to evaluate the performance of the road detection algorithm
+%% Loop through each combination of NDVI threshold, white top-hat radius, and morphological opening length to evaluate the performance of the road detection algorithm
 
 configs = [];
 
@@ -74,7 +74,7 @@ save(fullfile(c.resultsDirectory, 'stage3_results.mat'), 'T', 'results', 'config
 
 %% Visualize the performance of the best configuration on the first development tile
 
-b = T(1, :); % Get the best configuration based on the highest relaxed F1 score (rF1) from the sorted table T. The variable b contains the parameters of the best configuration, including the NDVI threshold (NDVIcut), morphological closing radius (radius), and morphological opening length (lOpen).
+b = T(1, :); % Get the best configuration based on the highest relaxed F1 score (rF1) from the sorted table T. The variable b contains the parameters of the best configuration, including the NDVI threshold (NDVIcut), white top-hat radius (radius), and morphological opening length (lOpen).
 k = min(2, nUse); % Use the first development tile (or the minimum of 1 and nUse) to visualize the performance of the best configuration. The variable k is set to 1, ensuring that we are visualizing the results for the first tile in the dataset.
 
 p0 = struct('minArea', minArea, 'radius', 0, 'lClose', 0, 'lOpen', 0);

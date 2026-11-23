@@ -48,7 +48,7 @@ end
 names = [strcat('ND(', bandNames(pairs(:, 1)), ',', bandNames(pairs(:, 2)), ')'), idxNames];
 nFeatures = size(X, 2); % Number of features (ND values and computed indices)
 auc = zeros(1, nFeatures); % Initialize a vector to store the AUC values for each feature
-for j = 1:nFeatures, auc(j) = auc_score(X(:, j), Y); end % Compute the AUC for each feature using the auc_score function defined below
+for j = 1:nFeatures, auc(j) = auc_score(X(:, j), Y); end % Compute the AUC for each feature
 sep = abs(auc - 0.5) * 2; % Compute the separability metric for each feature, which is a measure of how well the feature separates road and background pixels (0 = no separability, 1 = perfect separability)
 
 Rk = table(names(:), auc(:), sign(auc(:) - 0.5), sep(:), 'VariableNames', {'index', 'AUC', 'sign', 'separability'});
@@ -71,24 +71,3 @@ xticklabels(bandNames);
 yticks(1:8);
 yticklabels(bandNames);
 title('Separability of road vs. background pixels for each band pair');
-
-function a = auc_score(x, y)
-    %AUC_SCORE Compute the Area Under the Curve (AUC) for a given feature and its corresponding labels.
-    %   a = AUC_SCORE(x, y) computes the AUC for the feature values x and binary labels y.
-    %
-    %   Input:
-    %       x - A vector of feature values (numeric).
-    %       y - A vector of binary labels (logical or numeric, where true/1 indicates road pixels
-    %           and false/0 indicates background pixels).
-    %
-    %   Output:
-    %       a - The computed AUC value, or NaN if not found or convertible.
-
-    y = logical(y); % Convert the labels to logical values (true for road pixels, false for background pixels)
-    [~, o] = sort(x); % Sort the feature values and obtain the sorting indices
-    r = zeros(size(x)); % Initialize a vector to store the ranks of the feature values
-    r(o) = 1:numel(x); % Assign ranks to the feature values based on the sorting indices
-    n1 = sum(y); % Number of positive samples (road pixels)
-    n0 = sum(~y); % Number of negative samples (background pixels)
-    a = (sum(r(y)) - n1 * (n1 + 1) / 2) / (n1 * n0); % Compute the AUC using the formula based on the ranks of the positive samples
-end

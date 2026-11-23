@@ -12,8 +12,8 @@ nFeatures = numel(featNames); % Number of features to evaluate
 ndviThresholds = [0.2265 0.30]; % Reference NDVI threshold values to evaluate the features against
 minArea = 100; % Minimum area of connected components to keep when cleaning the predicted masks
 minBranch = 20; % Minimum length of branches in the centerline mask to consider for centerline metrics
-radius = 35;
-lOpen = 60;
+radius = 35; % Radius of the disk used by the white top-hat in clean_mask, which removes regions wider than about 2 * radius and keeps thin structures
+lOpen = 60; % Length of the linear structuring element for the directional opening
 
 D = struct('F', cell(nUse, 1), 'gt', [], 'cl', [], 'valid', [], 'tolerancePixels', []);
 

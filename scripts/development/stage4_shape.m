@@ -8,7 +8,7 @@ load(fullfile(c.resultsDirectory, 'split.mat'), 'devIds');
 
 nUse = 30; % Number of development tiles to use for the evaluation
 threshold = 0.30; % NDVI threshold to use for the initial mask generation (stage B)
-radius = 55; % Radius for morphological closing operation to fill small gaps in the predicted masks
+radius = 55; % Radius of the disk used by the white top-hat in clean_mask, which removes regions wider than about 2 * radius and keeps thin structures
 lOpen = 60; % Length for morphological opening operation to remove small objects from the predicted masks
 minArea = 100; % Minimum area of connected components to keep when cleaning the predicted masks
 minBranch = 20; % Minimum length of branches in the skeleton
