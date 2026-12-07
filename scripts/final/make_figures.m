@@ -86,6 +86,7 @@ examples = finalTest.examples;
 nShow = min(4, numel(examples)); % Number of example tiles shown
 figureExamples = figure('Position', [100 100 900 300 * nShow]);
 tiledlayout(nShow, 3, 'TileSpacing', 'none', 'Padding', 'none');
+theme(figureExamples, 'light');
 
 for k = 1:nShow
     e = examples(k);
@@ -113,8 +114,9 @@ save_figure(figureExamples, figureDirectory, 'fig_examples');
 
 caseIds = {errorAnalysis.bestId, errorAnalysis.medianId, errorAnalysis.worstId};
 caseNames = {'best', 'median', 'worst'};
-figureCases = figure('Position', [100 100 900 900]);
+figureCases = figure('Position', [100 100 600 930]);
 tiledlayout(3, 2, 'TileSpacing', 'none', 'Padding', 'none');
+theme(figureCases, 'light');
 
 for k = 1:3
     tile = load_tile(caseIds{k}); % Load the tile with the specified ID and its corresponding ground truth
@@ -154,11 +156,12 @@ function rgb = rgb_view(A, valid)
     %   Output:
     %       rgb - H x W x 3 double image in [0, 1].
 
-    rgb = double(A(:, :, [5 3 2])); % WV-3 bands R = 5, G = 3, B = 2
-    validRgb = repmat(valid, [1 1 3]);
-    low = prctile(rgb(validRgb), 2); % 2nd percentile for contrast stretching
-    high = prctile(rgb(validRgb), 98); % 98th percentile for contrast stretching
-    rgb = min(max((rgb - low) / (high - low), 0), 1);
+    rgb = double(A(:, :, [5 3 2]));
+    for b = 1:3
+        x = rgb(:, :, b);
+        lims = prctile(x(valid), [2 98]);
+        rgb(:, :, b) = min(max((x - lims(1)) / (lims(2) - lims(1)), 0), 1);
+    end
 end
 
 function save_figure(fig, directory, name)
